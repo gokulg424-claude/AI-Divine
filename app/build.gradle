@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.ytstats.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.ytstats.app'
+        minSdk 26
+        targetSdk 34
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger())
+        versionName "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+    }
+
+    signingConfigs {
+        // Fixed key kept in the repo so every cloud build can install over the last one.
+        // Keep the GitHub repo PRIVATE.
+        release {
+            storeFile file('ytstats.keystore')
+            storePassword 'ytstats-key'
+            keyAlias 'ytstats'
+            keyPassword 'ytstats-key'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}

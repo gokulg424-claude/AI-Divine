@@ -1,0 +1,26 @@
+# YT Stats (Android app + home-screen widget)
+
+Shows subscribers, total views, video count, growth over the last 24 hours and your latest
+videos for **any public YouTube channel**, using your own YouTube Data API key.
+It includes a resizable home-screen widget that refreshes about every 30 minutes; tap ⟳ on it to refresh now.
+
+## Build in the cloud (no Android tools needed on your PC)
+Every push to `main` makes GitHub Actions build a signed APK and publish it as a **Release**.
+
+1. Create an empty **private** repo on github.com named `yt-stats-app` (no README).
+2. Push this folder to it:
+   ```
+   git remote add origin https://github.com/<you>/yt-stats-app.git
+   git push -u origin main
+   ```
+3. Wait about 4 minutes. Check progress in the repo's **Actions** tab.
+4. On your phone, open the repo's **Releases** page, tap `YT-Stats.apk`, and install it
+   (allow "Install unknown apps" for your browser when Android asks).
+
+## Use it
+1. Get a free API key: console.cloud.google.com → new project → enable **YouTube Data API v3**
+   → Credentials → Create credentials → API key.
+2. Open YT Stats, paste the key, type a channel (`@handle`, `UC…` ID or a channel link), then tap **Save & load**.
+3. Long-press your home screen → Widgets → **YT Stats** → drag it onto the screen.
+
+Note: YouTube's public API rounds subscriber counts to 3 significant figures.
