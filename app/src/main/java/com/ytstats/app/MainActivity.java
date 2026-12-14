@@ -20,8 +20,9 @@ import java.util.List;
 
 public class MainActivity extends Activity {
     private EditText apiKey, channel;
-    private View setupCard, statsCard, videosHeader;
-    private TextView status, title, handle, subs, subsExact, views, videos, delta, updated;
+    private View setupCard, statsCard, videosHeader, totalRow;
+    private TextView status, title, handle, subs, subsLabel, videos, recentViews, recentLabel,
+            avgViews, recentLikes, likesLabel, totalViews, best, delta, updated;
     private ImageView avatar;
     private LinearLayout videoList;
     private Button refreshBtn;
@@ -36,13 +37,20 @@ public class MainActivity extends Activity {
         setupCard = findViewById(R.id.setupCard);
         statsCard = findViewById(R.id.statsCard);
         videosHeader = findViewById(R.id.videosHeader);
+        totalRow = findViewById(R.id.totalRow);
         status = findViewById(R.id.status);
         title = findViewById(R.id.title);
         handle = findViewById(R.id.handle);
         subs = findViewById(R.id.subs);
-        subsExact = findViewById(R.id.subsExact);
-        views = findViewById(R.id.views);
+        subsLabel = findViewById(R.id.subsLabel);
         videos = findViewById(R.id.videos);
+        recentViews = findViewById(R.id.recentViews);
+        recentLabel = findViewById(R.id.recentLabel);
+        avgViews = findViewById(R.id.avgViews);
+        recentLikes = findViewById(R.id.recentLikes);
+        likesLabel = findViewById(R.id.likesLabel);
+        totalViews = findViewById(R.id.totalViews);
+        best = findViewById(R.id.best);
         delta = findViewById(R.id.delta);
         updated = findViewById(R.id.updated);
         avatar = findViewById(R.id.avatar);
@@ -53,13 +61,12 @@ public class MainActivity extends Activity {
         channel.setText(Store.channel(this));
 
         findViewById(R.id.save).setOnClickListener(v -> {
-            String k = apiKey.getText().toString().trim();
             String ch = channel.getText().toString().trim();
-            if (k.isEmpty() || ch.isEmpty()) {
-                showStatus("Enter both the API key and a channel.", true);
+            if (ch.isEmpty()) {
+                showStatus("Paste a channel link or @handle.", true);
                 return;
             }
-            Store.setConfig(this, k, ch);
+            Store.setConfig(this, apiKey.getText().toString(), ch);
             hideKeyboard();
             load();
         });
@@ -84,16 +91,10 @@ public class MainActivity extends Activity {
         showStatus("Loading…", false);
         new Thread(() -> {
             try {
-                YouTubeApi.Channel ch = Store.refreshNow(this);
-                List<YouTubeApi.Video> vids = null;
-                try {
-                    vids = YouTubeApi.fetchLatestVideos(Store.apiKey(this), ch.uploadsId, 5);
-                } catch (Exception ignored) { }
-                final List<YouTubeApi.Video> fv = vids;
+                Store.refreshNow(this);
                 runOnUiThread(() -> {
                     showStatus(null, false);
                     showCached();
-                    showVideos(fv);
                     setupCard.setVisibility(View.GONE);
                 });
             } catch (Exception e) {
@@ -119,15 +120,31 @@ public class MainActivity extends Activity {
         statsCard.setVisibility(View.VISIBLE);
         title.setText(Store.title(this));
         handle.setText(Store.handle(this));
-        if (Store.hiddenSubs(this)) {
-            subs.setText("Hidden");
-            subsExact.setText("This channel hides its subscriber count");
-        } else {
-            subs.setText(Fmt.shortNum(Store.subs(this)));
-            subsExact.setText(Fmt.exact(Store.subs(this)) + " subscribers");
-        }
-        views.setText(Fmt.shortNum(Store.views(this)));
-        videos.setText(Fmt.exact(Store.videos(this)));
+        subs.setText(Store.subsText(this));
+        if (Store.hiddenSubs(this)) subsLabel.setText("subscriber count hidden by channel");
+        else if (Store.exactSubs(this)) subsLabel.setText(Fmt.exact(Store.subs(this)) + " subscribers");
+        else subsLabel.setText("subscribers");
+        videos.setText(Store.videosText(this));
+
+        List<YouTubeApi.Video> list = Store.videos(this);
+        int n = list.size();
+        long rv = Store.recentViews(this);
+        recentViews.setText(Fmt.shortNum(rv));
+        recentLabel.setText("views · last " + n + " videos");
+        avgViews.setText(n == 0 ? "—" : Fmt.shortNum(rv / n));
+        recentLikes.setText(Fmt.shortNum(Store.recentLikes(this)));
+        likesLabel.setText("likes · last " + n + " videos");
+
+        long tv = Store.totalViews(this);
+        totalRow.setVisibility(tv >= 0 ? View.VISIBLE : View.GONE);
+        if (tv >= 0) totalViews.setText(Fmt.exact(tv));
+
+        YouTubeApi.Video bv = Store.best(this);
+        if (bv != null) {
+            best.setVisibility(View.VISIBLE);
+            best.setText("🏆 Top recent: " + bv.title + "  —  " + Fmt.shortNum(bv.views) + " views");
+        } else best.setVisibility(View.GONE);
+
         String d = Store.deltaText(this);
         delta.setText(d);
         delta.setVisibility(d.isEmpty() ? View.GONE : View.VISIBLE);
@@ -137,6 +154,7 @@ public class MainActivity extends Activity {
         Bitmap a = Store.avatar(this);
         if (a != null) avatar.setImageBitmap(a);
         else avatar.setImageResource(R.drawable.ic_play);
+        showVideos(list);
     }
 
     private void showVideos(List<YouTubeApi.Video> list) {
@@ -167,8 +185,7 @@ public class MainActivity extends Activity {
             row.addView(t);
 
             TextView s = new TextView(this);
-            s.setText(Fmt.shortNum(v.views) + " views  ·  " + Fmt.shortNum(v.likes) + " likes  ·  "
-                    + Fmt.shortNum(v.comments) + " comments  ·  " + Fmt.ago(v.published));
+            s.setText(Fmt.exact(v.views) + " views  ·  " + Fmt.shortNum(v.likes) + " likes  ·  " + Fmt.ago(v.published));
             s.setTextColor(0xFFAAAAAA);
             s.setTextSize(13);
             s.setPadding(0, (int) (4 * dp), 0, 0);

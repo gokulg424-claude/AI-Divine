@@ -40,22 +40,22 @@
             android:id="@+id/setupCard"
             style="@style/Card">
 
-            <TextView style="@style/Label" android:text="YouTube Data API key" />
-
-            <EditText
-                android:id="@+id/apiKey"
-                style="@style/Field"
-                android:hint="AIza…"
-                android:inputType="textPassword" />
-
-            <TextView style="@style/Label" android:layout_marginTop="12dp"
-                android:text="Channel: @handle, channel ID or link" />
+            <TextView style="@style/Label" android:text="Channel link or \@handle" />
 
             <EditText
                 android:id="@+id/channel"
                 style="@style/Field"
-                android:hint="\@YourChannel"
+                android:hint="https://youtube.com/\@YourChannel"
                 android:inputType="textUri" />
+
+            <TextView style="@style/Label" android:layout_marginTop="12dp"
+                android:text="Optional: YouTube API key (adds total channel views)" />
+
+            <EditText
+                android:id="@+id/apiKey"
+                style="@style/Field"
+                android:hint="Leave empty if you don\'t have one"
+                android:inputType="textPassword" />
 
             <Button
                 android:id="@+id/save"
@@ -137,38 +137,50 @@
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/subsExact"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/muted"
-                android:textSize="13sp" />
+                android:id="@+id/subsLabel"
+                style="@style/Label" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:orientation="horizontal">
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView android:id="@+id/views" style="@style/StatValue" />
-                    <TextView style="@style/Label" android:text="total views" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
+            <LinearLayout style="@style/StatRow">
+                <LinearLayout style="@style/StatCell">
                     <TextView android:id="@+id/videos" style="@style/StatValue" />
                     <TextView style="@style/Label" android:text="videos" />
                 </LinearLayout>
+                <LinearLayout style="@style/StatCell">
+                    <TextView android:id="@+id/recentViews" style="@style/StatValue" />
+                    <TextView android:id="@+id/recentLabel" style="@style/Label" />
+                </LinearLayout>
             </LinearLayout>
+
+            <LinearLayout style="@style/StatRow">
+                <LinearLayout style="@style/StatCell">
+                    <TextView android:id="@+id/avgViews" style="@style/StatValue" />
+                    <TextView style="@style/Label" android:text="avg views per video" />
+                </LinearLayout>
+                <LinearLayout style="@style/StatCell">
+                    <TextView android:id="@+id/recentLikes" style="@style/StatValue" />
+                    <TextView android:id="@+id/likesLabel" style="@style/Label" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/totalRow"
+                style="@style/StatRow"
+                android:visibility="gone">
+                <LinearLayout style="@style/StatCell">
+                    <TextView android:id="@+id/totalViews" style="@style/StatValue" />
+                    <TextView style="@style/Label" android:text="total channel views" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/best"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:maxLines="2"
+                android:ellipsize="end"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
 
             <TextView
                 android:id="@+id/delta"

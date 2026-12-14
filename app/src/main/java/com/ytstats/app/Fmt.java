@@ -3,6 +3,7 @@ package com.ytstats.app;
 import java.text.NumberFormat;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.Locale;
 
 public class Fmt {
@@ -32,7 +33,7 @@ public class Fmt {
 
     public static String ago(String iso) {
         try {
-            Duration d = Duration.between(Instant.parse(iso), Instant.now());
+            Duration d = Duration.between(OffsetDateTime.parse(iso).toInstant(), Instant.now());
             long m = d.toMinutes();
             if (m < 60) return m + "m ago";
             long h = d.toHours();

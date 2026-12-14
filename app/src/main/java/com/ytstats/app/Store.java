@@ -6,14 +6,18 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 
 import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 
-/** Saved settings, last stats and a history of snapshots for growth deltas. */
+/** Saved settings, last stats, cached video list and snapshots for growth. */
 public class Store {
     private static final long DAY = 24L * 60 * 60 * 1000;
 
@@ -23,85 +27,168 @@ public class Store {
 
     public static String apiKey(Context c) { return p(c).getString("apiKey", ""); }
     public static String channel(Context c) { return p(c).getString("channel", ""); }
-    public static boolean configured(Context c) { return !apiKey(c).isEmpty() && !channel(c).isEmpty(); }
+    public static boolean configured(Context c) { return !channel(c).isEmpty(); }
 
     public static void setConfig(Context c, String key, String channel) {
         p(c).edit().putString("apiKey", key.trim()).putString("channel", channel.trim()).apply();
     }
 
-    public static boolean hasStats(Context c) { return p(c).contains("subs"); }
+    public static boolean hasStats(Context c) { return p(c).contains("chId"); }
 
-    /** Fetches the channel, saves the stats and avatar. Used by the app and the widget. */
-    public static YouTubeApi.Channel refreshNow(Context c) throws Exception {
-        YouTubeApi.Channel ch;
+    /** Fetches everything, saves it and the avatar. Used by the app and the widget. */
+    public static void refreshNow(Context c) throws Exception {
         try {
-            ch = YouTubeApi.fetchChannel(apiKey(c), channel(c));
+            YouTubePublic.Page pg = YouTubePublic.fetchPage(channel(c));
+            List<YouTubeApi.Video> vids = YouTubePublic.fetchFeed(pg.id);
+
+            boolean hidden = pg.subsText == null;
+            long subs = YouTubePublic.parseCount(pg.subsText);
+            String subsText = hidden ? "Hidden" : pg.subsText;
+            long videos = YouTubePublic.parseCount(pg.videosText);
+            String videosText = pg.videosText == null ? "—" : pg.videosText;
+            long total = -1;
+            boolean exactSubs = false;
+
+            String key = apiKey(c);
+            if (!key.isEmpty()) {
+                try {
+                    YouTubeApi.Channel ch = YouTubeApi.fetchChannel(key, pg.id);
+                    total = ch.views;
+                    videos = ch.videos;
+                    videosText = Fmt.exact(ch.videos);
+                    if (!ch.hiddenSubs) {
+                        subs = ch.subs;
+                        subsText = Fmt.shortNum(ch.subs);
+                        exactSubs = true;
+                    }
+                } catch (Exception ignored) {
+                    // key optional: fall back to public numbers
+                }
+            }
+            save(c, pg, vids, subs, subsText, hidden, exactSubs, videos, videosText, total);
+
+            if (pg.avatarUrl != null && !pg.avatarUrl.isEmpty()) {
+                Bitmap b = YouTubeApi.downloadBitmap(pg.avatarUrl, 128);
+                if (b != null) {
+                    try (FileOutputStream fo = new FileOutputStream(avatarFile(c))) {
+                        b.compress(Bitmap.CompressFormat.PNG, 100, fo);
+                    } catch (Exception ignored) { }
+                }
+            }
         } catch (Exception e) {
             p(c).edit().putString("error", e.getMessage()).apply();
             throw e;
         }
-        saveStats(c, ch);
-        if (ch.thumbUrl != null && !ch.thumbUrl.isEmpty()) {
-            Bitmap b = YouTubeApi.downloadBitmap(ch.thumbUrl, 128);
-            if (b != null) {
-                try (FileOutputStream fo = new FileOutputStream(avatarFile(c))) {
-                    b.compress(Bitmap.CompressFormat.PNG, 100, fo);
-                } catch (Exception ignored) { }
-            }
-        }
-        return ch;
     }
 
-    static synchronized void saveStats(Context c, YouTubeApi.Channel ch) {
+    static synchronized void save(Context c, YouTubePublic.Page pg, List<YouTubeApi.Video> vids, long subs,
+                                  String subsText, boolean hidden, boolean exactSubs, long videos,
+                                  String videosText, long total) throws Exception {
         SharedPreferences sp = p(c);
         long now = System.currentTimeMillis();
         JSONArray snaps;
         try {
-            snaps = new JSONArray(sp.getString("snaps", "[]"));
+            snaps = new JSONArray(sp.getString("snaps2", "[]"));
         } catch (Exception e) {
             snaps = new JSONArray();
         }
-        if (!ch.id.equals(sp.getString("chId", ""))) {
+        if (!pg.id.equals(sp.getString("chId", ""))) {
             snaps = new JSONArray();
             avatarFile(c).delete();
         }
-        // Store a snapshot at most every 25 minutes, keep 8 days.
+
+        JSONArray vj = new JSONArray();
+        JSONObject viewMap = new JSONObject();
+        for (YouTubeApi.Video v : vids) {
+            JSONObject o = new JSONObject();
+            o.put("id", v.id);
+            o.put("t", v.title == null ? "" : v.title);
+            o.put("p", v.published == null ? "" : v.published);
+            o.put("v", v.views);
+            o.put("l", v.likes);
+            vj.put(o);
+            viewMap.put(v.id, v.views);
+        }
+
         long lastT = 0;
-        if (snaps.length() > 0) lastT = snaps.optJSONArray(snaps.length() - 1).optLong(0);
-        if (now - lastT >= 25L * 60 * 1000) {
-            JSONArray s = new JSONArray();
-            s.put(now); s.put(ch.subs); s.put(ch.views);
+        if (snaps.length() > 0) lastT = snaps.getJSONObject(snaps.length() - 1).optLong("t");
+        if (now - lastT >= 55L * 60 * 1000) {
+            JSONObject s = new JSONObject();
+            s.put("t", now);
+            s.put("s", hidden ? -1 : subs);
+            s.put("v", viewMap);
             snaps.put(s);
         }
         JSONArray kept = new JSONArray();
         for (int i = 0; i < snaps.length(); i++) {
-            JSONArray s = snaps.optJSONArray(i);
-            if (s != null && now - s.optLong(0) <= 8 * DAY) kept.put(s);
+            JSONObject s = snaps.optJSONObject(i);
+            if (s != null && now - s.optLong("t") <= 3 * DAY) kept.put(s);
         }
+
         sp.edit()
-                .putString("chId", ch.id)
-                .putString("title", ch.title)
-                .putString("handle", ch.handle)
-                .putString("uploadsId", ch.uploadsId)
-                .putLong("subs", ch.subs)
-                .putLong("views", ch.views)
-                .putLong("videos", ch.videos)
-                .putBoolean("hiddenSubs", ch.hiddenSubs)
+                .putString("chId", pg.id)
+                .putString("title", pg.title)
+                .putString("handle", pg.handle)
+                .putLong("subs", subs)
+                .putString("subsText", subsText)
+                .putBoolean("hiddenSubs", hidden)
+                .putBoolean("exactSubs", exactSubs)
+                .putLong("videos", videos)
+                .putString("videosText", videosText)
+                .putLong("totalViews", total)
+                .putString("vids", vj.toString())
                 .putLong("updatedAt", now)
-                .putString("snaps", kept.toString())
+                .putString("snaps2", kept.toString())
                 .remove("error")
                 .apply();
     }
 
     public static String title(Context c) { return p(c).getString("title", ""); }
     public static String handle(Context c) { return p(c).getString("handle", ""); }
-    public static String uploadsId(Context c) { return p(c).getString("uploadsId", ""); }
     public static long subs(Context c) { return p(c).getLong("subs", 0); }
-    public static long views(Context c) { return p(c).getLong("views", 0); }
-    public static long videos(Context c) { return p(c).getLong("videos", 0); }
+    public static String subsText(Context c) { return p(c).getString("subsText", "—"); }
     public static boolean hiddenSubs(Context c) { return p(c).getBoolean("hiddenSubs", false); }
+    public static boolean exactSubs(Context c) { return p(c).getBoolean("exactSubs", false); }
+    public static String videosText(Context c) { return p(c).getString("videosText", "—"); }
+    public static long totalViews(Context c) { return p(c).getLong("totalViews", -1); }
     public static long updatedAt(Context c) { return p(c).getLong("updatedAt", 0); }
     public static String error(Context c) { return p(c).getString("error", null); }
+
+    public static List<YouTubeApi.Video> videos(Context c) {
+        List<YouTubeApi.Video> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(p(c).getString("vids", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                YouTubeApi.Video v = new YouTubeApi.Video();
+                v.id = o.optString("id");
+                v.title = o.optString("t");
+                v.published = o.optString("p");
+                v.views = o.optLong("v");
+                v.likes = o.optLong("l");
+                out.add(v);
+            }
+        } catch (Exception ignored) { }
+        return out;
+    }
+
+    public static long recentViews(Context c) {
+        long s = 0;
+        for (YouTubeApi.Video v : videos(c)) s += v.views;
+        return s;
+    }
+
+    public static long recentLikes(Context c) {
+        long s = 0;
+        for (YouTubeApi.Video v : videos(c)) s += v.likes;
+        return s;
+    }
+
+    public static YouTubeApi.Video best(Context c) {
+        YouTubeApi.Video b = null;
+        for (YouTubeApi.Video v : videos(c)) if (b == null || v.views > b.views) b = v;
+        return b;
+    }
 
     static File avatarFile(Context c) { return new File(c.getFilesDir(), "avatar.png"); }
 
@@ -110,33 +197,47 @@ public class Store {
         return f.exists() ? BitmapFactory.decodeFile(f.getPath()) : null;
     }
 
-    /** e.g. "+1.2K subs · +45.6K views in 24h". */
+    /** e.g. "+12.4K views on recent videos · +100 subs in 24h". */
     public static String deltaText(Context c) {
         SharedPreferences sp = p(c);
-        if (!sp.contains("subs")) return "";
+        if (!sp.contains("chId")) return "";
         long now = System.currentTimeMillis();
         long target = now - DAY;
         JSONArray snaps;
         try {
-            snaps = new JSONArray(sp.getString("snaps", "[]"));
+            snaps = new JSONArray(sp.getString("snaps2", "[]"));
         } catch (Exception e) {
             return "";
         }
         if (snaps.length() == 0) return "";
-        JSONArray best = null;
+        JSONObject base = null;
         for (int i = 0; i < snaps.length(); i++) {
-            JSONArray s = snaps.optJSONArray(i);
-            if (s != null && s.optLong(0) <= target) best = s;
+            JSONObject s = snaps.optJSONObject(i);
+            if (s != null && s.optLong("t") <= target) base = s;
         }
-        boolean full = best != null;
-        if (best == null) best = snaps.optJSONArray(0);
-        if (best == null || now - best.optLong(0) < 60L * 60 * 1000)
+        boolean full = base != null;
+        if (base == null) base = snaps.optJSONObject(0);
+        if (base == null || now - base.optLong("t") < 60L * 60 * 1000)
             return "Tracking growth — check back in an hour";
-        long ds = sp.getLong("subs", 0) - best.optLong(1);
-        long dv = sp.getLong("views", 0) - best.optLong(2);
-        String when = full ? "in 24h"
-                : "since " + new SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(new Date(best.optLong(0)));
-        String subsPart = hiddenSubs(c) ? "" : Fmt.signed(ds) + " subs · ";
-        return subsPart + Fmt.signed(dv) + " views " + when;
+
+        long dv = 0;
+        JSONObject bv = base.optJSONObject("v");
+        if (bv != null) {
+            for (YouTubeApi.Video v : videos(c)) {
+                if (bv.has(v.id)) {
+                    long d = v.views - bv.optLong(v.id);
+                    if (d > 0) dv += d;
+                }
+            }
+        }
+        String text = Fmt.signed(dv) + " views on recent videos";
+        long bs = base.optLong("s", -1);
+        if (bs >= 0 && !hiddenSubs(c)) {
+            long ds = subs(c) - bs;
+            if (ds != 0) text += " · " + Fmt.signed(ds) + " subs";
+        }
+        String when = full ? " in 24h"
+                : " since " + new SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(new Date(base.optLong("t")));
+        return text + when;
     }
 }

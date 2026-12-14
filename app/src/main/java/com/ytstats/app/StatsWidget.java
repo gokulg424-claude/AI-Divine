@@ -81,9 +81,12 @@ public class StatsWidget extends AppWidgetProvider {
         }
 
         rv.setTextViewText(R.id.w_title, Store.title(ctx));
-        rv.setTextViewText(R.id.w_subs, Store.hiddenSubs(ctx) ? "Hidden" : Fmt.shortNum(Store.subs(ctx)));
-        rv.setTextViewText(R.id.w_views, "👁 " + Fmt.shortNum(Store.views(ctx)) + " views");
-        rv.setTextViewText(R.id.w_videos, "▶ " + Fmt.exact(Store.videos(ctx)) + " videos");
+        rv.setTextViewText(R.id.w_subs, Store.subsText(ctx));
+        long tv = Store.totalViews(ctx);
+        rv.setTextViewText(R.id.w_views, tv >= 0
+                ? "👁 " + Fmt.shortNum(tv) + " views"
+                : "👁 " + Fmt.shortNum(Store.recentViews(ctx)) + " recent views");
+        rv.setTextViewText(R.id.w_videos, "▶ " + Store.videosText(ctx) + " videos");
 
         String d = Store.deltaText(ctx);
         rv.setViewVisibility(R.id.w_delta, d.isEmpty() ? View.GONE : View.VISIBLE);

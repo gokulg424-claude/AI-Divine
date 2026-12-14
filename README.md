@@ -1,7 +1,7 @@
 # YT Stats (Android app + home-screen widget)
 
-Shows subscribers, total views, video count, growth over the last 24 hours and your latest
-videos for **any public YouTube channel**, using your own YouTube Data API key.
+Shows subscribers, video count, exact views and likes for the latest 15 videos, and 24h growth for
+**any public YouTube channel** — just paste the channel link, no API key needed (an optional key adds total channel views).
 It includes a resizable home-screen widget that refreshes about every 30 minutes; tap ⟳ on it to refresh now.
 
 ## Build in the cloud (no Android tools needed on your PC)

@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">YT Stats</string>
     <string name="widget_name">YT Stats</string>
-    <string name="widget_desc">Subscribers, views and 24h growth for your channel</string>
-    <string name="key_help">Free API key: open https://console.cloud.google.com → create a project → enable \"YouTube Data API v3\" → Credentials → Create credentials → API key. Paste it above. Works for any public channel.</string>
-    <string name="rounding_note">Note: YouTube\'s public API rounds subscriber counts (e.g. 12,345 shows as 12,300). Views and video counts are exact. The widget refreshes about every 30 minutes; tap ⟳ on it to refresh now.</string>
+    <string name="widget_desc">Subscribers, videos and recent-video views for any channel</string>
+    <string name="key_help">No key needed: just paste the channel link (from the YouTube app: channel → ⋮ → Share → Copy link). Works for any public channel.</string>
+    <string name="rounding_note">Subscriber and video counts are the rounded numbers YouTube shows publicly. Views and likes for recent videos are exact (from YouTube\'s public feed, latest 15 videos). The widget refreshes about every 30 minutes; tap ⟳ on it to refresh now.</string>
 </resources>
