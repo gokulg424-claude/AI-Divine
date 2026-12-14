@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [yt-stats-app]
   workflow_dispatch:
 
 permissions:
@@ -37,3 +37,4 @@ jobs:
           body: Open this page on your phone, tap YT-Stats.apk to download, then open it to install.
           files: YT-Stats.apk
           make_latest: true
+          target_commitish: ${{ github.sha }}

@@ -5,13 +5,13 @@ videos for **any public YouTube channel**, using your own YouTube Data API key.
 It includes a resizable home-screen widget that refreshes about every 30 minutes; tap ⟳ on it to refresh now.
 
 ## Build in the cloud (no Android tools needed on your PC)
-Every push to `main` makes GitHub Actions build a signed APK and publish it as a **Release**.
+Every push to the `yt-stats-app` branch makes GitHub Actions build a signed APK and publish it as a **Release**.
 
 1. Create an empty **private** repo on github.com named `yt-stats-app` (no README).
 2. Push this folder to it:
    ```
    git remote add origin https://github.com/<you>/yt-stats-app.git
-   git push -u origin main
+   git push -u origin yt-stats-app
    ```
 3. Wait about 4 minutes. Check progress in the repo's **Actions** tab.
 4. On your phone, open the repo's **Releases** page, tap `YT-Stats.apk`, and install it
